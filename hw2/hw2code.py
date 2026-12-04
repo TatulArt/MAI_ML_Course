@@ -3,7 +3,6 @@ from collections import Counter
 
 
 def find_best_split(feature_vector, target_vector):
-    """Return valid thresholds, Gini values, and the best split."""
     x, y = np.asarray(feature_vector, dtype=float), np.asarray(target_vector)
     if len(x) != len(y):
         raise ValueError("feature_vector and target_vector must have equal length")
@@ -28,22 +27,19 @@ def find_best_split(feature_vector, target_vector):
 
 
 class DecisionTree:
-    def __init__(self, feature_types, max_depth=None, min_samples_split=None, min_samples_leaf=None):
+    def __init__(self, feature_types):
         if any(t not in ("real", "categorical") for t in feature_types):
             raise ValueError("There is unknown feature type")
-        self._feature_types = list(feature_types)
-        self._max_depth = max_depth
-        self._min_samples_split = 2 if min_samples_split is None else min_samples_split
-        self._min_samples_leaf = 1 if min_samples_leaf is None else min_samples_leaf
+        self._feature_types = feature_types
         self._tree = {}
 
     @staticmethod
     def _majority(y):
         return Counter(y.tolist()).most_common(1)[0][0]
 
-    def _fit_node(self, X, y, node, depth=0):
+    def _fit_node(self, X, y, node):
         node["class"] = self._majority(y)
-        if len(np.unique(y)) == 1 or len(y) < self._min_samples_split or (self._max_depth is not None and depth >= self._max_depth):
+        if len(np.unique(y)) == 1:
             node["type"] = "terminal"
             return
         best = None
@@ -62,8 +58,6 @@ class DecisionTree:
             if threshold is None:
                 continue
             split = vector < threshold
-            if split.sum() < self._min_samples_leaf or (~split).sum() < self._min_samples_leaf:
-                continue
             if kind == "categorical":
                 categories = [cat for cat in ordered if mapping[cat] < threshold]
             if best is None or gini > best[0]:
@@ -78,8 +72,8 @@ class DecisionTree:
         else:
             node["categories_split"] = categories
         node["left_child"], node["right_child"] = {}, {}
-        self._fit_node(X[split], y[split], node["left_child"], depth + 1)
-        self._fit_node(X[~split], y[~split], node["right_child"], depth + 1)
+        self._fit_node(X[split], y[split], node["left_child"])
+        self._fit_node(X[~split], y[~split], node["right_child"])
 
     def _predict_node(self, x, node):
         if node["type"] == "terminal":
